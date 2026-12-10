@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: pytest (${{ matrix.os }}, Python 3.12)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run the tests
+        run: python -m pytest -v
+
+      - name: Smoke test the program as the README describes it
+        shell: bash
+        run: |
+          python -m shoplearn train --fee 200 --days 1500 --seed 0 --out a.ckpt
+          python -m shoplearn train --fee 200 --days 1500 --seed 0 --out a.ckpt --resume a.ckpt
+          python -m shoplearn train --fee 200 --days 3000 --seed 0 --out b.ckpt
+          python -m shoplearn evaluate a.ckpt
+          test "$(python -m shoplearn evaluate a.ckpt)" = "$(python -m shoplearn evaluate b.ckpt)"
